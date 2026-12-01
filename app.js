@@ -569,6 +569,17 @@
     return h("div", { html: s + "</svg>" });
   }
 
+  // Change in actual weigh-ins: last 30 days, and since the first weigh-in. % is of the starting weight.
+  function weightDiffs(weights, t) {
+    const ws = weights.map(w => ({ date: w.date, kg: Number(w.kg) })).filter(w => w.date <= t).sort((a, b) => a.date < b.date ? -1 : 1);
+    if (ws.length < 2) return [];
+    const last = ws[ws.length - 1], first = ws[0], cut = iso(addDays(parse(t), -30));
+    const before = ws.filter(w => w.date <= cut);
+    const mStart = before.length ? before[before.length - 1] : first;
+    const mk = (label, s) => ({ label, from: s.date, fromKg: s.kg, kg: last.kg - s.kg, pct: (last.kg - s.kg) / s.kg * 100 });
+    return [mk("Last 30 days", mStart), mk(`Since start`, first)];
+  }
+
   function renderWeight(view) {
     const series = trendSeries(S.weights), last = series[series.length - 1], p = S.profile || {}, t = today();
     const target = p.target_weight_kg != null ? Number(p.target_weight_kg) : null;
@@ -606,10 +617,14 @@
       const pts = series.filter(x => x.date >= from && x.date <= to);
       body.innerHTML = "";
       body.append(weightChart(pts, from, to, S.wMode || "trend", target));
-      if (pts.length > 1) {
-        const ch = pts[pts.length - 1].trend - pts[0].trend, days = Math.max(1, daysBetween(pts[0].date, pts[pts.length - 1].date));
-        body.append(h("div", { class: "small muted num", text: `Trend ${ch > 0 ? "+" : ""}${r1(ch)} kg over this range (${ch / days * 7 > 0 ? "+" : ""}${r1(ch / days * 7)} kg a week) · ${pts.length} weigh-ins` }));
-      }
+      const diffs = weightDiffs(S.weights, t);
+      if (diffs.length) body.append(h("div", { class: "wdiff num" }, ...diffs.map(d => {
+        const col = d.kg < 0 ? "var(--prot)" : d.kg > 0 ? "var(--kcal)" : "var(--muted)", sg = d.kg > 0 ? "+" : d.kg < 0 ? "−" : "";
+        return h("div", null, h("div", { class: "k", text: d.label }),
+          h("div", { class: "v", style: `color:${col}` }, `${sg}${kg2(Math.abs(d.kg))}`, h("small", { text: " kg" })),
+          h("div", { class: "p", style: `color:${col}`, text: `${sg}${Math.abs(d.pct).toFixed(2)} %` }),
+          h("div", { class: "tiny muted", text: `from ${kg2(d.fromKg)} kg on ${dShort(d.from)}` }));
+      })));
       list.innerHTML = "";
       list.append(h("h2", { text: "Weigh-ins" }));
       if (!pts.length) list.append(h("div", { class: "empty", text: "None in this range." }));

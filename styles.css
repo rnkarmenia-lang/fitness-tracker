@@ -132,6 +132,12 @@ label.f { display: grid; gap: 5px; font-size: 13px; color: var(--muted); min-wid
 .item .kc small, .res .kc small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
 .big { font-size: 34px; font-weight: 700; line-height: 1.1; }
 .big small { font-size: 16px; font-weight: 600; color: var(--muted); }
+.wdiff { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wdiff > div { background: #f2f8fe; border-radius: 12px; padding: 10px 12px; }
+.wdiff .k { font-size: 13px; font-weight: 700; color: var(--muted); }
+.wdiff .v { font-size: 24px; font-weight: 800; line-height: 1.2; }
+.wdiff .v small { font-size: 14px; font-weight: 700; }
+.wdiff .p { font-size: 17px; font-weight: 700; }
 .bar { height: 12px; border-radius: 6px; background: #d6e8f8; overflow: hidden; }
 .bar span { display: block; height: 100%; border-radius: 6px; background: #1e7fd8; }
 .code { display: block; min-height: 48px; padding: 8px 12px; border-radius: 12px; background: var(--field); border: 1px solid var(--line-strong);
