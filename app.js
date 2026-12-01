@@ -777,21 +777,25 @@
           h("section", { class: "card" }, h("h3", { text: "Calories per day" }),
             barChart(days, days.map(d => day[d] ? day[d].kcal : null), g.kcal, "kcal", v => v > g.kcal * 1.05 ? "#fa114f" : "#1e7fd8"),
             h("div", { class: "tiny muted", text: "Blue: at or under your goal (exercise not included). Pink: more than 5% over." })));
-        // Fibre heatmap: 12 weeks × 7 days, Monday at the top.
-        const cell = 20, gap = 4, left = 18, cols = 12;
-        const lvl = f => f == null ? "var(--seg)" : ["#d4f1f3", "#9fe0e6", "#5cc6cf", "#23a9b4", "#0b7f88"][Math.min(4, Math.floor(f / g.fibre * 4))];
-        let s = `<svg viewBox="0 0 ${left + cols * (cell + gap)} ${7 * (cell + gap)}" width="100%" role="img" aria-label="Fibre per day for the last 12 weeks">`;
-        ["M", "", "W", "", "F", "", "S"].forEach((l, r) => { if (l) s += `<text x="0" y="${r * (cell + gap) + 14}" font-size="10" fill="var(--muted)">${l}</text>`; });
-        for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
-          const d = iso(addDays(hmStart, c * 7 + r));
-          if (d > end) continue;
-          const f = day[d] ? day[d].fibre : null;
-          s += `<rect x="${left + c * (cell + gap)}" y="${r * (cell + gap)}" width="${cell}" height="${cell}" rx="4" fill="${lvl(f)}"><title>${dShort(d)}: ${f == null ? "nothing logged" : r1(f) + " g fibre"}</title></rect>`;
-        }
-        const legend = h("div", { class: "row tiny muted", style: "justify-content:flex-start;gap:4px" }, "Less",
-          ...["var(--seg)", "#d4f1f3", "#9fe0e6", "#5cc6cf", "#23a9b4", "#0b7f88"].map(c => h("span", { style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${c}` })), `${g.fibre} g+`);
-        body.append(h("section", { class: "card" }, h("h3", { text: "Fibre, last 12 weeks" }), h("div", { html: s + "</svg>" }), legend,
-          h("div", { class: "tiny muted", text: "Grey: nothing logged. Darkest: fibre goal reached." })));
+        // Heatmaps: 12 weeks × 7 days, Monday at the top. Darkest = goal reached.
+        const heat = (key, name, goal, pal) => {
+          const cell = 20, gap = 4, left = 18, cols = 12, gl = goal || 1;
+          const lvl = f => f == null ? "var(--seg)" : pal[Math.min(4, Math.floor(f / gl * 4))];
+          let s = `<svg viewBox="0 0 ${left + cols * (cell + gap)} ${7 * (cell + gap)}" width="100%" role="img" aria-label="${name} per day for the last 12 weeks">`;
+          ["M", "", "W", "", "F", "", "S"].forEach((l, r) => { if (l) s += `<text x="0" y="${r * (cell + gap) + 14}" font-size="10" fill="var(--muted)">${l}</text>`; });
+          for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
+            const d = iso(addDays(hmStart, c * 7 + r));
+            if (d > end) continue;
+            const f = day[d] ? day[d][key] : null;
+            s += `<rect x="${left + c * (cell + gap)}" y="${r * (cell + gap)}" width="${cell}" height="${cell}" rx="4" fill="${lvl(f)}"><title>${dShort(d)}: ${f == null ? "nothing logged" : r1(f) + " g " + name.toLowerCase()}</title></rect>`;
+          }
+          const legend = h("div", { class: "row tiny muted", style: "justify-content:flex-start;gap:4px" }, "Less",
+            ...["var(--seg)", ...pal].map(c => h("span", { style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${c}` })), `${fmt(gl)} g+`);
+          return h("section", { class: "card" }, h("h3", { text: `${name}, last 12 weeks` }), h("div", { html: s + "</svg>" }), legend,
+            h("div", { class: "tiny muted", text: `Grey: nothing logged. Darkest: ${name.toLowerCase()} goal reached on ${Object.keys(day).filter(d => d >= iso(hmStart) && day[d][key] >= gl).length} day(s).` }));
+        };
+        body.append(heat("fibre", "Fibre", g.fibre, ["#d4f1f3", "#9fe0e6", "#5cc6cf", "#23a9b4", "#0b7f88"]),
+          heat("protein", "Protein", g.protein, ["#e3f5cf", "#c2e89a", "#93d45c", "#64b92c", "#3d8a12"]));
       }
       draw();
     });
