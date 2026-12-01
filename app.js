@@ -18,6 +18,7 @@
   const today = () => iso(new Date());
   const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
   const r1 = n => Math.round(n * 10) / 10;
+  const kg2 = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
   const r10 = n => Math.round(n / 10) * 10;
   const fmt = n => Math.round(n || 0).toLocaleString("en-GB");
   const num = v => { if (v == null || v === "") return null; const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : null; };
@@ -549,18 +550,18 @@
     let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Weight from ${dShort(from)} to ${dShort(to)}">`;
     for (let i = 0; i < 4; i++) {
       const v = lo + pad + (hi - lo - 2 * pad) * i / 3, yy = y(v).toFixed(1);
-      s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L - 4}" y="${(+yy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--muted)">${r1(v)}</text>`;
+      s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L - 4}" y="${(+yy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--muted)">${kg2(v)}</text>`;
     }
     if (target != null && target > lo && target < hi) {
       const yy = y(target).toFixed(1);
-      s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--prot)" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${W - R}" y="${(yy - 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--prot)">target ${r1(target)}</text>`;
+      s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--prot)" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${W - R}" y="${(yy - 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--prot)">target ${kg2(target)}</text>`;
     }
     if (mode === "trend") {
       s += line("trend", "var(--accent)", 3);
-      pts.forEach(p => { s += `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="2.5" fill="#8cc1ef"><title>${dShort(p.date)}: ${r1(p.kg)} kg, trend ${r1(p.trend)}</title></circle>`; });
+      pts.forEach(p => { s += `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="2.5" fill="#8cc1ef"><title>${dShort(p.date)}: ${kg2(p.kg)} kg, trend ${kg2(p.trend)}</title></circle>`; });
     } else {
       s += line("kg", "#1e7fd8", 2);
-      pts.forEach(p => { s += `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="3.5" fill="#1e7fd8"><title>${dShort(p.date)}: ${r1(p.kg)} kg</title></circle>`; });
+      pts.forEach(p => { s += `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="3.5" fill="#1e7fd8"><title>${dShort(p.date)}: ${kg2(p.kg)} kg</title></circle>`; });
     }
     [from, iso(addDays(parse(from), Math.round(span / 2))), to].forEach((d, i) => {
       s += `<text x="${x(d).toFixed(1)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}" font-size="10" fill="var(--muted)">${dShort(d)}</text>`;
@@ -576,11 +577,11 @@
       h("div", { class: "row" }, h("h2", { text: "Weight" }), h("button", { class: "pill accent", text: "+ Add weigh-in", onclick: () => weighSheet(null) })));
     if (!last) sum.append(h("div", { class: "empty", text: "No weigh-ins yet." }));
     else {
-      sum.append(h("div", { class: "big num" }, r1(last.kg), h("small", { text: " kg" })),
-        h("div", { class: "small muted num", text: `${last.date === t ? "Today" : dShort(last.date)} · trend ${r1(last.trend)} kg` }));
-      if (target != null) sum.append(h("div", { class: "small num", text: `Target ${r1(target)} kg${p.target_date ? " by " + parse(p.target_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""} · ${r1(Math.abs(last.trend - target))} kg to go` }));
+      sum.append(h("div", { class: "big num" }, kg2(last.kg), h("small", { text: " kg" })),
+        h("div", { class: "small muted num", text: `${last.date === t ? "Today" : dShort(last.date)} · trend ${kg2(last.trend)} kg` }));
+      if (target != null) sum.append(h("div", { class: "small num", text: `Target ${kg2(target)} kg${p.target_date ? " by " + parse(p.target_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""} · ${kg2(Math.abs(last.trend - target))} kg to go` }));
     }
-    sum.append(h("div", { class: "tiny muted", text: `Calorie goals use ${gk.kg == null ? "–" : r1(gk.kg)} kg${gk.moved ? `, your trend on Monday ${dShort(gk.moved)}` : ""}. They update on Mondays when your trend moves 0.5 kg or more.` }));
+    sum.append(h("div", { class: "tiny muted", text: `Calorie goals use ${gk.kg == null ? "–" : kg2(gk.kg)} kg${gk.moved ? `, your trend on Monday ${dShort(gk.moved)}` : ""}. They update on Mondays when your trend moves 0.5 kg or more.` }));
     view.append(sum);
 
     // Chart with Daily/Trend toggle and ranges
@@ -615,8 +616,8 @@
       pts.slice().reverse().slice(0, 40).forEach(w => list.append(h("div", { class: "item" },
         h("button", { type: "button", style: "text-align:left", onclick: () => weighSheet(w) },
           h("div", { class: "nm", text: parse(w.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }),
-          h("div", { class: "sub num", text: [`trend ${r1(w.trend)} kg`, w.note].filter(Boolean).join(" · ") })),
-        h("div", { class: "kc num" }, r1(w.kg), h("small", { text: "kg" })),
+          h("div", { class: "sub num", text: [`trend ${kg2(w.trend)} kg`, w.note].filter(Boolean).join(" · ") })),
+        h("div", { class: "kc num" }, kg2(w.kg), h("small", { text: "kg" })),
         armDelete(h("button", { class: "del", text: "✕", "aria-label": "Delete weigh-in" }), async () => {
           const { error } = await sb.from("weights").delete().eq("date", w.date).eq("user_id", S.user.id);
           if (error) return toast(errText(error));
@@ -632,7 +633,7 @@
       const pg = h("div", { class: "page" }); el.append(pg);
       const t = today();
       const date = textIn(w ? w.date : (S.day <= t ? S.day : t), { type: "date", max: t });
-      const kg = numIn(w ? r1(w.kg) : (S.weights.length ? r1(Number(S.weights[S.weights.length - 1].kg)) : ""), "85.0");
+      const kg = numIn(w ? kg2(w.kg) : (S.weights.length ? kg2(Number(S.weights[S.weights.length - 1].kg)) : ""), "85.00");
       clearOnFocus(kg);
       const note = textIn(w ? w.note || "" : "", { placeholder: "optional, e.g. after holiday", maxlength: "60" });
       const msg = h("div", { class: "msg", role: "status" });
@@ -644,7 +645,7 @@
         save.disabled = true;
         try {
           if (w && w.date !== d) { const { error } = await sb.from("weights").delete().eq("date", w.date).eq("user_id", S.user.id); if (error) throw error; }
-          const { error } = await sb.from("weights").upsert({ user_id: S.user.id, date: d, kg: Math.round(v * 10) / 10, note: note.value.trim() || null }, { onConflict: "user_id,date" });
+          const { error } = await sb.from("weights").upsert({ user_id: S.user.id, date: d, kg: Math.round(v * 100) / 100, note: note.value.trim() || null }, { onConflict: "user_id,date" });
           if (error) throw error;
           closeSheet(); toast("Weigh-in saved"); await loadProfile(); await refresh();
         } catch (e) { msg.className = "msg err"; msg.textContent = errText(e); save.disabled = false; }
@@ -724,7 +725,7 @@
       const w = S.weights.filter(x => x.date <= ph.date).pop();
       pg.append(sheetHead(parse(ph.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), { left: ["‹ Back", closeSheet] }),
         url ? h("img", { src: url, alt: "Progress photo", style: "width:100%;border-radius:16px" }) : h("div", { class: "empty", text: "Couldn't load this photo." }),
-        w ? h("div", { class: "small muted num", style: "text-align:center", text: `Weight then: ${r1(Number(w.kg))} kg (${dShort(w.date)})` }) : "",
+        w ? h("div", { class: "small muted num", style: "text-align:center", text: `Weight then: ${kg2(Number(w.kg))} kg (${dShort(w.date)})` }) : "",
         del);
     });
   }
