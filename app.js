@@ -63,6 +63,41 @@
     inp.addEventListener("blur", () => { if (inp.value.trim() === "" && prev !== "") { inp.value = prev; inp.dispatchEvent(new Event("input")); } });
     return inp;
   }
+  // A list row that slides left to show Edit and Delete. Tapping the row also opens Edit.
+  // Only one row is open at a time; a tap anywhere else just closes it.
+  const SW = 150; let swOpen = null, swEat = false;
+  function swipeRow(kids, label, onEdit, onDelete) {
+    const row = h("div", { class: "item sw-row" }, ...kids);
+    const wrap = h("div", { class: "swipe" });
+    const close = () => { row.style.transform = ""; if (swOpen && swOpen.row === row) swOpen = null; };
+    const open = () => { if (swOpen && swOpen.row !== row) swOpen.close(); row.style.transform = `translateX(-${SW}px)`; swOpen = { row, wrap, close }; };
+    const edit = h("button", { type: "button", class: "sw-edit", text: "Edit", "aria-label": "Edit " + label, onclick: () => { close(); onEdit(); } });
+    const del = h("button", { type: "button", class: "sw-del", text: "Delete", "aria-label": "Delete " + label, onclick: () => { del.disabled = true; onDelete(); } });
+    let x0 = null, y0 = 0, base = 0, dx = 0, mode = null;
+    row.addEventListener("pointerdown", ev => { x0 = ev.clientX; y0 = ev.clientY; base = swOpen && swOpen.row === row ? -SW : 0; dx = 0; mode = null; });
+    row.addEventListener("pointermove", ev => {
+      if (x0 == null) return;
+      const mx = ev.clientX - x0, my = ev.clientY - y0;
+      if (!mode && (Math.abs(mx) > 8 || Math.abs(my) > 8)) mode = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+      if (mode !== "x") return;
+      dx = mx; row.classList.add("drag");
+      row.style.transform = `translateX(${Math.max(-SW - 30, Math.min(0, base + dx))}px)`;
+    });
+    const end = () => {
+      if (x0 == null) return;
+      row.classList.remove("drag");
+      if (mode === "x") { (base + dx < -SW / 3 ? open : close)(); swEat = true; setTimeout(() => swEat = false, 50); }
+      x0 = null;
+    };
+    row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+    row.addEventListener("click", () => { if (swEat) return; if (swOpen && swOpen.row === row) close(); else onEdit(); });
+    wrap.append(h("div", { class: "sw-acts" }, edit, del), row);
+    return wrap;
+  }
+  document.addEventListener("pointerdown", ev => {
+    if (swOpen && !swOpen.wrap.contains(ev.target)) { swOpen.close(); swEat = true; setTimeout(() => swEat = false, 400); }
+  }, true);
+
   function armDelete(btn, fn) {
     btn.addEventListener("click", () => {
       if (btn.classList.contains("armed")) return fn();
@@ -284,15 +319,16 @@
       const yItems = S.yEntries.filter(e => e.meal === mk);
       const card = h("section", { class: "card", "aria-label": mn },
         h("div", { class: "row" }, h("h2", { text: mn }), h("span", { class: "small muted num", text: `${fmt(items.reduce((a, e) => a + n0(e.kcal), 0))} kcal · fibre ${r1(items.reduce((a, e) => a + n0(e.fibre), 0))} g` })));
-      items.forEach(e => card.append(h("div", { class: "item" },
+      items.forEach(e => card.append(swipeRow([
         h("div", null, h("div", { class: "nm", text: e.name }),
           h("div", { class: "sub num", text: [e.amount_label, `P ${r1(n0(e.protein))} · C ${r1(n0(e.carbs))} · F ${r1(n0(e.fat))} · Fibre ${e.fibre == null ? "–" : r1(e.fibre)}`].filter(Boolean).join(" · ") })),
-        h("div", { class: "kc num" }, fmt(e.kcal), h("small", { text: "kcal" })),
-        armDelete(h("button", { class: "del", text: "✕", "aria-label": "Delete " + e.name }), async () => {
+        h("div", { class: "kc num" }, fmt(e.kcal), h("small", { text: "kcal" }))],
+        e.name, () => editEntry(e),
+        async () => {
           const { error } = await sb.from("diary_entries").delete().eq("id", e.id);
           if (error) return toast(errText(error));
-          await refresh();
-        }))));
+          toast("Deleted"); await refresh();
+        })));
       const acts = h("div", { class: "acts" }, h("button", { class: "pill accent", text: "+ Add food", onclick: () => foodSheet(mk) }));
       if (yItems.length && !items.length) acts.append(h("button", { class: "pill", text: `Copy yesterday (${yItems.length})`, onclick: () => copyItems(yItems) }));
       card.append(acts);
@@ -1159,17 +1195,80 @@
   const nGrid = n => h("div", { class: "ngrid num" }, ...[["kcal", fmt(n.kcal), "kcal", "var(--kcal)"], ["Protein", r1(n.protein), "g", "var(--prot)"], ["Carbs", r1(n.carbs), "g"], ["Fat", r1(n.fat), "g"], ["Fibre", n.fibre == null ? "–" : r1(n.fibre), n.fibre == null ? "" : "g", "var(--fibre)"]]
     .map(([k, v, u, c]) => h("div", null, h("span", { class: "v", style: c ? `color:${c}` : "" }, v, u ? h("small", { text: u }) : null), h("span", { class: "k", text: k }))));
 
-  async function amountSheet(f0, meal, pick) {
+  // Edit a logged diary item: foods from the database reopen the Amount screen; anything else
+  // (MyFitnessPal imports, quick adds, my meals) scales its logged numbers.
+  async function editEntry(e) {
+    if (e.food_id) {
+      const { data, error } = await sb.from("foods").select("*").eq("id", e.food_id).maybeSingle();
+      if (error) return toast(errText(error));
+      if (data) return amountSheet(data, e.meal, null, e);
+    }
+    editEntrySheet(e);
+  }
+  function editEntrySheet(e) {
+    const NUT = [["kcal", "Calories (kcal)"], ["protein", "Protein (g)"], ["carbs", "Carbs (g)"], ["fat", "Fat (g)"], ["fibre", "Fibre (g)"]];
+    const lab = String(e.amount_label || "");
+    const lm = lab.match(/^([\d.]+)\s*(.*)$/);
+    const byG = e.grams > 0, q0 = byG ? Number(e.grams) : lm ? +lm[1] : 1;
+    const unitTxt = byG ? (/ml/i.test(lab) ? "ml" : "g") : lm ? lm[2] : (lab && lab !== "quick add" ? "× " + lab : "×");
+    let meal = e.meal;
+    openSheet(el => {
+      const pg = h("div", { class: "page" }); el.append(pg);
+      const name = textIn(e.name, { maxlength: "80" });
+      const qIn = clearOnFocus(numIn(r1(q0), "", "decimal")); qIn.setAttribute("aria-label", "Amount");
+      const ins = Object.fromEntries(NUT.map(([k]) => [k, numIn(e[k] == null ? "" : r1(n0(e[k])), k === "fibre" ? "not listed" : "0")]));
+      const scale = () => { const f = (num(qIn.value) || 0) / q0; NUT.forEach(([k]) => { if (e[k] != null) ins[k].value = k === "kcal" ? Math.round(n0(e.kcal) * f) : r1(n0(e[k]) * f); }); };
+      qIn.addEventListener("input", scale);
+      const step = d => { qIn.value = Math.max(0, r1((num(qIn.value) || 0) + d)); scale(); };
+      const sz = byG ? 10 : 0.5;
+      const msg = h("div", { class: "msg", role: "status" });
+      const save = h("button", { class: "btn", type: "button", text: "Save changes" });
+      save.addEventListener("click", async () => {
+        const q = num(qIn.value), kcal = num(ins.kcal.value);
+        if (!(q > 0)) { msg.className = "msg err"; msg.textContent = "Enter an amount."; return; }
+        if (kcal == null || kcal < 0) { msg.className = "msg err"; msg.textContent = "Enter the calories."; return; }
+        const f = q / q0, sc = k => e[k] == null ? null : r1(n0(e[k]) * f);
+        const row = { meal, name: name.value.trim() || e.name, kcal: Math.round(kcal), protein: num(ins.protein.value) || 0, carbs: num(ins.carbs.value) || 0,
+          fat: num(ins.fat.value) || 0, fibre: num(ins.fibre.value), sugar: sc("sugar"), sat_fat: sc("sat_fat"),
+          sodium_mg: e.sodium_mg == null ? null : Math.round(n0(e.sodium_mg) * f) };
+        if (byG) { row.grams = r1(q); row.amount_label = `${r1(q)} ${unitTxt}`; }
+        else if (lm) row.amount_label = `${r1(q)}${lm[2] ? " " + lm[2] : ""}`;
+        else if (q !== 1) row.amount_label = `${r1(q)} × ${lab && lab !== "quick add" ? lab : "portion"}`;
+        save.disabled = true;
+        const { error } = await sb.from("diary_entries").update(row).eq("id", e.id);
+        if (error) { msg.className = "msg err"; msg.textContent = errText(error); save.disabled = false; return; }
+        closeAll(); toast("Saved"); await refresh();
+      });
+      pg.append(sheetHead("Edit food", { left: ["‹ Back", closeSheet] }),
+        h("section", { class: "card" }, field("Name", name),
+          h("div", { class: "small muted", text: "Change the amount and the numbers below scale with it. You can also type over any number." }),
+          h("div", { class: "stepper" }, h("button", { type: "button", text: "−", "aria-label": "Less", onclick: () => step(-sz) }),
+            h("div", { class: "unitwrap wide" }, qIn, h("span", { class: "u", text: unitTxt })),
+            h("button", { type: "button", text: "+", "aria-label": "More", onclick: () => step(sz) })),
+          h("div", { class: "grid2" }, field(NUT[0][1], ins.kcal), field(NUT[1][1], ins.protein)),
+          h("div", { class: "grid3" }, field(NUT[2][1], ins.carbs), field(NUT[3][1], ins.fat), field(NUT[4][1], ins.fibre))),
+        h("section", { class: "card" }, field("Meal", seg(MEALS, meal, v => { meal = v; }))),
+        msg, save);
+    });
+  }
+
+  async function amountSheet(f0, meal, pick, edit) {
     const f = await enrichOff(f0);
     const base = U(f);
     const hasServing = f.serving_g && f.serving_g > 0;
     const hasPack = f.pack_g && f.pack_g > 0;
     // Meal ingredients default to weight; diary logging defaults to a serving.
-    let unit = hasServing && !pick ? "serving" : "base";
+    let unit = hasServing && !pick ? "serving" : "base", q0 = null;
+    if (edit) {   // reopen with the amount that was logged
+      const m = String(edit.amount_label || "").match(/^([\d.]+) × (pack)?/);
+      if (m && m[2] && hasPack) { unit = "pack"; q0 = +m[1]; }
+      else if (m && hasServing) { unit = "serving"; q0 = +m[1]; }
+      else { unit = "base"; q0 = r1(n0(edit.grams)) || 100; }
+    }
     openSheet(el => {
       const pg = h("div", { class: "page" }); el.append(pg);
-      pg.append(sheetHead("Amount", { left: ["‹ Back", closeSheet] }));
-      const qIn = clearOnFocus(numIn(unit === "serving" ? 1 : 100, "", "decimal")); qIn.setAttribute("aria-label", "Amount");
+      pg.append(sheetHead(edit ? "Edit food" : "Amount", { left: ["‹ Back", closeSheet] }));
+      const qIn = clearOnFocus(numIn(q0 != null ? q0 : unit === "serving" ? 1 : 100, "", "decimal")); qIn.setAttribute("aria-label", "Amount");
       const uLbl = h("span", { class: "u" });
       const grid = h("div"), extra = h("div", { class: "small muted num" });
       const size = () => unit === "serving" ? f.serving_g : unit === "pack" ? f.pack_g : 1;
@@ -1191,7 +1290,7 @@
       units.push(["base", base === "ml" ? "Millilitres" : "Grams"]);
       const unitSeg = units.length > 1 ? seg(units, unit, v => { const g = grams(); unit = v; qIn.value = r1(g / size()); draw(); }) : null;
       const msg = h("div", { class: "msg", role: "status" });
-      const add = h("button", { class: "btn", type: "button", text: pick ? "Add to meal" : "Add to diary" });
+      const add = h("button", { class: "btn", type: "button", text: pick ? "Add to meal" : edit ? "Save changes" : "Add to diary" });
       add.addEventListener("click", async () => {
         const g = grams();
         if (!(g > 0)) { msg.className = "msg err"; msg.textContent = "Enter an amount."; return; }
@@ -1203,9 +1302,11 @@
           const q = r1(num(qIn.value));
           const label = unit === "serving" ? `${q} × ${f.serving_name || "serving"} (${r1(g)} ${base})`
             : unit === "pack" ? `${q} × pack${f.pack_name ? " " + f.pack_name : ""} (${r1(g)} ${base})` : `${r1(g)} ${base}`;
-          const { error } = await sb.from("diary_entries").insert(Object.assign({ date: S.day, meal, food_id: foodId, name: f.brand ? `${f.name} (${f.brand})` : f.name, amount_label: label, grams: r1(g), source: f.source }, rnd(n)));
+          const row = Object.assign({ meal, food_id: foodId, name: f.brand ? `${f.name} (${f.brand})` : f.name, amount_label: label, grams: r1(g) }, rnd(n));
+          const { error } = edit ? await sb.from("diary_entries").update(row).eq("id", edit.id)
+            : await sb.from("diary_entries").insert(Object.assign(row, { date: S.day, source: f.source }));
           if (error) throw error;
-          closeAll(); toast(`Added to ${MEAL[meal].toLowerCase()}`); await refresh();
+          closeAll(); toast(edit ? "Saved" : `Added to ${MEAL[meal].toLowerCase()}`); await refresh();
         } catch (e) { msg.className = "msg err"; msg.textContent = errText(e); add.disabled = false; }
       });
       pg.append(
