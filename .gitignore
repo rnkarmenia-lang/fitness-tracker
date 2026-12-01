@@ -2,3 +2,6 @@
 daily-tracker.html
 # Design-hook cache
 .impeccable/
+
+# Personal data exports (never commit)
+private/
