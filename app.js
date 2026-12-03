@@ -353,36 +353,36 @@
 
   // Bars per day with a dashed goal line. color(v) picks each bar's colour.
   function barChart(days, vals, goal, unit, color) {
-    const W = 320, H = 165, top = 28, bottom = 22, n = days.length;
+    const W = 320, H = 160, top = 22, bottom = 22, n = days.length;
     const max = Math.max(goal, ...vals.map(v => v || 0)) * 1.08;
     const y = v => top + (H - top - bottom) * (1 - v / max);
     const bw = (W / n) * (n > 10 ? 0.7 : 0.6), gx = i => (W / n) * (i + 0.5);
     let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible" role="img" aria-label="${unit} per day, goal ${fmt(goal)}">`;
-    // Goal key sits in the top-left corner, clear of the columns and the tap label.
-    s += `<line x1="0" x2="16" y1="9" y2="9" stroke="var(--prot)" stroke-dasharray="4 3" stroke-width="2"/>`;
-    s += `<text x="21" y="13" font-size="12" font-weight="700" fill="var(--prot)">goal ${fmt(goal)}</text>`;
     vals.forEach((v, i) => {
       if (v) { const yy = y(v); s += `<rect x="${(gx(i) - bw / 2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - bottom - yy).toFixed(1)}" rx="${Math.min(4, bw / 2).toFixed(1)}" fill="${color(v)}"><title>${days[i]}: ${fmt(v)} ${unit}</title></rect>`; }
       const d = parse(days[i]);
       const lab = n <= 10 ? d.toLocaleDateString("en-GB", { weekday: "narrow" }) : (i % 7 === 0 || i === n - 1 ? String(d.getDate()) : "");
       if (lab) s += `<text x="${gx(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${lab}</text>`;
     });
-    s += `<line x1="0" x2="${W}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}" stroke="var(--prot)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+    // Goal line over the columns, with its label at the right end just above it (as before).
+    const FS = 13, gy = y(goal), gl = `goal ${fmt(goal)}`, gw = gl.length * FS * 0.58;
+    s += `<line x1="0" x2="${W}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--prot)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+    s += `<text class="goal-lbl" x="${W}" y="${(gy - 5).toFixed(1)}" text-anchor="end" font-size="${FS}" font-weight="700" fill="var(--prot)">${gl}</text>`;
     // Invisible full-height tap targets, so thin month bars are easy to hit.
     vals.forEach((v, i) => { if (v) s += `<rect data-i="${i}" x="${(gx(i) - W / n / 2).toFixed(1)}" y="0" width="${(W / n).toFixed(1)}" height="${H}" fill="transparent"/>`; });
     const wrap = h("div", { html: s + `<g class="bar-tip"></g></svg>` });
     let shown = null;
     wrap.addEventListener("click", ev => {
-      const hit = ev.target.closest && ev.target.closest("[data-i]"), tip = wrap.querySelector(".bar-tip");
-      tip.innerHTML = "";
+      const hit = ev.target.closest && ev.target.closest("[data-i]"), tip = wrap.querySelector(".bar-tip"), gEl = wrap.querySelector(".goal-lbl");
+      tip.innerHTML = ""; gEl.style.opacity = "";
       if (!hit || Number(hit.dataset.i) === shown) { shown = null; return; }
-      const i = shown = Number(hit.dataset.i), v = vals[i], t = fmt(v), tw = t.length * 8.4 + 14;
-      // Centred on the column; at the far edges it may reach 14 units into the card's padding,
-      // and only then shifts. The pointer always sits exactly over the column.
-      const px = gx(i), cx = Math.min(W + 14 - tw / 2, Math.max(tw / 2 - 14, px)), ty = Math.max(1, y(v) - 28);
-      tip.innerHTML = `<rect x="${(cx - tw / 2).toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="21" rx="6" fill="var(--ink)"/>` +
-        `<path d="M${(px - 5).toFixed(1)} ${(ty + 20.5).toFixed(1)} L${(px + 5).toFixed(1)} ${(ty + 20.5).toFixed(1)} L${px.toFixed(1)} ${(ty + 26).toFixed(1)} Z" fill="var(--ink)"/>` +
-        `<text x="${cx.toFixed(1)}" y="${(ty + 15.5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${t}</text>`;
+      // Plain value, same size as the goal label, centred over the column.
+      const i = shown = Number(hit.dataset.i), v = vals[i], t = fmt(v), tw = t.length * FS * 0.58;
+      const cx = Math.min(W + 14 - tw / 2, Math.max(tw / 2 - 14, gx(i))), ty = Math.max(FS, y(v) - 5);
+      tip.innerHTML = `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="var(--ink)">${t}</text>`;
+      // If the value would sit on top of the goal label, hide the goal label while it shows.
+      const ox = cx + tw / 2 > W - gw - 4 && cx - tw / 2 < W, oy = Math.abs(ty - (gy - 5)) < FS + 2;
+      if (ox && oy) gEl.style.opacity = "0";
     });
     return wrap;
   }
