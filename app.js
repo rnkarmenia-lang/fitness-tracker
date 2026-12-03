@@ -372,7 +372,8 @@
     // The goal label sits at the right, just above the goal line, or higher if a column under it is taller.
     let gTop = gy;
     vals.forEach((u, j) => { if (u && gx(j) + bw / 2 > W - gw && gx(j) - bw / 2 < W) gTop = Math.min(gTop, y(u)); });
-    const gly = Math.max(FS, gTop - 5);
+    // Same gap as the tapped value (6), plus room for the tail of the "g" in "goal" (4).
+    const gly = Math.max(FS, gTop - 10);
     s += `<text class="goal-lbl" x="${W}" y="${gly.toFixed(1)}" text-anchor="end" font-size="${FS}" font-weight="700" fill="var(--prot)" ${HALO}>${gl}</text>`;
     // Invisible full-height tap targets, so thin month bars are easy to hit.
     vals.forEach((v, i) => { if (v) s += `<rect data-i="${i}" x="${(gx(i) - W / n / 2).toFixed(1)}" y="0" width="${(W / n).toFixed(1)}" height="${H}" fill="transparent"/>`; });
