@@ -369,7 +369,11 @@
     s += `<line x1="0" x2="${W}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--prot)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
     // A thin white outline keeps text readable where it crosses a column.
     const HALO = `stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
-    s += `<text class="goal-lbl" x="${W}" y="${(gy - 5).toFixed(1)}" text-anchor="end" font-size="${FS}" font-weight="700" fill="var(--prot)" ${HALO}>${gl}</text>`;
+    // The goal label sits at the right, just above the goal line, or higher if a column under it is taller.
+    let gTop = gy;
+    vals.forEach((u, j) => { if (u && gx(j) + bw / 2 > W - gw && gx(j) - bw / 2 < W) gTop = Math.min(gTop, y(u)); });
+    const gly = Math.max(FS, gTop - 5);
+    s += `<text class="goal-lbl" x="${W}" y="${gly.toFixed(1)}" text-anchor="end" font-size="${FS}" font-weight="700" fill="var(--prot)" ${HALO}>${gl}</text>`;
     // Invisible full-height tap targets, so thin month bars are easy to hit.
     vals.forEach((v, i) => { if (v) s += `<rect data-i="${i}" x="${(gx(i) - W / n / 2).toFixed(1)}" y="0" width="${(W / n).toFixed(1)}" height="${H}" fill="transparent"/>`; });
     const wrap = h("div", { html: s + `<g class="bar-tip"></g></svg>` });
@@ -387,7 +391,7 @@
       const ty = Math.max(FS, topY - 6);
       tip.innerHTML = `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="var(--ink)" ${HALO}>${t}</text>`;
       // If the value would sit on top of the goal label, hide the goal label while it shows.
-      const ox = cx + tw / 2 > W - gw - 4 && cx - tw / 2 < W, oy = Math.abs(ty - (gy - 5)) < FS + 2;
+      const ox = cx + tw / 2 > W - gw - 4 && cx - tw / 2 < W, oy = Math.abs(ty - gly) < FS + 2;
       if (ox && oy) gEl.style.opacity = "0";
     });
     return wrap;
