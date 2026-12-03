@@ -366,7 +366,20 @@
       const lab = n <= 10 ? d.toLocaleDateString("en-GB", { weekday: "narrow" }) : (i % 7 === 0 || i === n - 1 ? String(d.getDate()) : "");
       if (lab) s += `<text x="${gx(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${lab}</text>`;
     });
-    return h("div", { html: s + "</svg>" });
+    // Invisible full-height tap targets, so thin month bars are easy to hit.
+    vals.forEach((v, i) => { if (v) s += `<rect data-i="${i}" x="${(gx(i) - W / n / 2).toFixed(1)}" y="0" width="${(W / n).toFixed(1)}" height="${H}" fill="transparent"/>`; });
+    const wrap = h("div", { html: s + `<g class="bar-tip"></g></svg>` });
+    let shown = null;
+    wrap.addEventListener("click", ev => {
+      const hit = ev.target.closest && ev.target.closest("[data-i]"), tip = wrap.querySelector(".bar-tip");
+      tip.innerHTML = "";
+      if (!hit || Number(hit.dataset.i) === shown) { shown = null; return; }
+      const i = shown = Number(hit.dataset.i), v = vals[i], t = fmt(v), tw = t.length * 6.2 + 10;
+      const cx = Math.min(W - tw / 2, Math.max(tw / 2, gx(i))), ty = Math.max(1, y(v) - 18);
+      tip.innerHTML = `<rect x="${(cx - tw / 2).toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="15" rx="4" fill="var(--ink)"/>` +
+        `<text x="${cx.toFixed(1)}" y="${(ty + 11).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${t}</text>`;
+    });
+    return wrap;
   }
 
   function renderActivity(view) {
