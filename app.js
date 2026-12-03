@@ -357,7 +357,7 @@
     const max = Math.max(goal, ...vals.map(v => v || 0)) * 1.08;
     const y = v => top + (H - top - bottom) * (1 - v / max);
     const bw = (W / n) * (n > 10 ? 0.7 : 0.6), gx = i => (W / n) * (i + 0.5);
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${unit} per day, goal ${fmt(goal)}">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible" role="img" aria-label="${unit} per day, goal ${fmt(goal)}">`;
     // Goal key sits in the top-left corner, clear of the columns and the tap label.
     s += `<line x1="0" x2="16" y1="9" y2="9" stroke="var(--prot)" stroke-dasharray="4 3" stroke-width="2"/>`;
     s += `<text x="21" y="13" font-size="12" font-weight="700" fill="var(--prot)">goal ${fmt(goal)}</text>`;
@@ -377,8 +377,11 @@
       tip.innerHTML = "";
       if (!hit || Number(hit.dataset.i) === shown) { shown = null; return; }
       const i = shown = Number(hit.dataset.i), v = vals[i], t = fmt(v), tw = t.length * 8.4 + 14;
-      const cx = Math.min(W - tw / 2, Math.max(tw / 2, gx(i))), ty = Math.max(1, y(v) - 25);
+      // Centred on the column; at the far edges it may reach 14 units into the card's padding,
+      // and only then shifts. The pointer always sits exactly over the column.
+      const px = gx(i), cx = Math.min(W + 14 - tw / 2, Math.max(tw / 2 - 14, px)), ty = Math.max(1, y(v) - 28);
       tip.innerHTML = `<rect x="${(cx - tw / 2).toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="21" rx="6" fill="var(--ink)"/>` +
+        `<path d="M${(px - 5).toFixed(1)} ${(ty + 20.5).toFixed(1)} L${(px + 5).toFixed(1)} ${(ty + 20.5).toFixed(1)} L${px.toFixed(1)} ${(ty + 26).toFixed(1)} Z" fill="var(--ink)"/>` +
         `<text x="${cx.toFixed(1)}" y="${(ty + 15.5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${t}</text>`;
     });
     return wrap;
