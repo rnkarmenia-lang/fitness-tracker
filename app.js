@@ -353,7 +353,7 @@
 
   // Bars per day with a dashed goal line. color(v) picks each bar's colour.
   function barChart(days, vals, goal, unit, color) {
-    const W = 320, H = 160, top = 22, bottom = 22, n = days.length;
+    const W = 320, H = 172, top = 36, bottom = 22, n = days.length;
     const max = Math.max(goal, ...vals.map(v => v || 0)) * 1.08;
     const y = v => top + (H - top - bottom) * (1 - v / max);
     const bw = (W / n) * (n > 10 ? 0.7 : 0.6), gx = i => (W / n) * (i + 0.5);
@@ -381,7 +381,7 @@
     let shown = null;
     wrap.addEventListener("click", ev => {
       const hit = ev.target.closest && ev.target.closest("[data-i]"), tip = wrap.querySelector(".bar-tip"), gEl = wrap.querySelector(".goal-lbl");
-      tip.innerHTML = ""; gEl.style.opacity = "";
+      tip.innerHTML = ""; gEl.setAttribute("y", gly.toFixed(1));
       if (!hit || Number(hit.dataset.i) === shown) { shown = null; return; }
       // Plain value, same size as the goal label, centred over the column.
       const i = shown = Number(hit.dataset.i), v = vals[i], t = fmt(v), tw = t.length * FS * 0.58;
@@ -391,9 +391,10 @@
       vals.forEach((u, j) => { if (u && gx(j) + bw / 2 > cx - tw / 2 && gx(j) - bw / 2 < cx + tw / 2) topY = Math.min(topY, y(u)); });
       const ty = Math.max(FS, topY - 6);
       tip.innerHTML = `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="var(--ink)" ${HALO}>${t}</text>`;
-      // If the value would sit on top of the goal label, hide the goal label while it shows.
+      // If the value would sit on the goal label, lift the goal label to just above the value
+      // (value cap height ~0.75 × FS, plus room for the tail of the "g").
       const ox = cx + tw / 2 > W - gw - 4 && cx - tw / 2 < W, oy = Math.abs(ty - gly) < FS + 2;
-      if (ox && oy) gEl.style.opacity = "0";
+      if (ox && oy) gEl.setAttribute("y", (ty - FS * 0.75 - 7).toFixed(1));
     });
     return wrap;
   }
